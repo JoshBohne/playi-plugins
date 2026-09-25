@@ -1,0 +1,13 @@
+{
+  "name": "playi",
+  "owner": { "name": "Playi", "url": "https://playi.app" },
+  "description": "Playi plugins for coding agents.",
+  "plugins": [
+    {
+      "name": "playi",
+      "source": "./plugins/playi",
+      "description": "Design and edit football plays in Playi through the tools the app publishes with WebMCP.",
+      "category": "productivity"
+    }
+  ]
+}

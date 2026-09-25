@@ -1,0 +1,29 @@
+{
+  "name": "playi",
+  "version": "0.1.0",
+  "description": "Design and edit football plays in Playi from Codex. Opens Playi in Chrome and uses the tools the app publishes through WebMCP: read the playbook, ask Playgent, apply validated edits the coach reviews on the canvas, and save.",
+  "author": { "name": "Playi", "url": "https://playi.app" },
+  "homepage": "https://playi.app",
+  "license": "MIT",
+  "repository": "https://github.com/JoshBohne/playi-plugins",
+  "keywords": ["football", "coaching", "playbook", "webmcp", "playi"],
+  "mcpServers": "./codex.mcp.json",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Playi",
+    "shortDescription": "Design football plays with your coding agent",
+    "longDescription": "Work in your Playi playbook from Codex. The plugin opens Playi in Chrome, where you sign in once, and gives Codex the tools Playi publishes through WebMCP. Edits appear on the play canvas unsaved until you approve them.",
+    "developerName": "Playi",
+    "category": "Productivity",
+    "capabilities": [],
+    "websiteURL": "https://playi.app",
+    "privacyPolicyURL": "https://playi.app/privacy",
+    "termsOfServiceURL": "https://playi.app/terms",
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/icon.svg",
+    "brandColor": "#18181B",
+    "brandColorDark": "#FFFFFF",
+    "defaultPrompt": ["Open my Playi playbook and tell me which plays beat Cover 2"],
+    "screenshots": []
+  }
+}

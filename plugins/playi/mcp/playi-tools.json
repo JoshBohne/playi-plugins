@@ -1,0 +1,272 @@
+[
+  {
+    "name": "webmcp_playi_get_context",
+    "title": "Get Playi context",
+    "description": "Inspect the coach-visible Playi workspace and review state. Use detail \"summary\" for a compact check; \"full\" (default) includes complete active-play data.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "detail": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "full"
+          ],
+          "description": "Use summary for cheap state checks; full includes active-play geometry and metadata."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Get Playi context",
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "webmcp_playi_run_diagnostics",
+    "title": "Run Playi diagnostics",
+    "description": "Inspect safe local WebMCP, app-shell, canvas, boot, and review-state diagnostics without changing or saving the active play.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Run Playi diagnostics",
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "webmcp_playi_ask_playgent",
+    "title": "Consult PlayGent",
+    "description": "Ask PlayGent for football diagnosis and a suggested counter plan using the active play. This is read-only: review the answer, then use validated edit tools to change the canvas.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "A coaching question about the active play, defensive look, or counter you want PlayGent to analyze."
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Consult PlayGent",
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "webmcp_playi_get_edit_tools",
+    "title": "Get football edit tools",
+    "description": "List validated atomic football operations accepted by playi_apply_edits. Pass names for targeted schemas or includeSchemas:false for a compact name list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "move_player",
+              "add_player",
+              "remove_player",
+              "set_player_color",
+              "set_progression_order",
+              "set_read_progression",
+              "set_route",
+              "set_route_custom",
+              "clear_route",
+              "add_hot_route",
+              "remove_hot_route",
+              "set_motion",
+              "clear_motion",
+              "set_blocking",
+              "set_all_ol_protection_slide",
+              "set_protection_slide",
+              "apply_formation",
+              "set_personnel",
+              "mirror_formation",
+              "shift_players",
+              "set_ol_splits",
+              "set_play_name",
+              "append_play_notes",
+              "add_tag",
+              "remove_tag",
+              "set_field_position",
+              "set_down_distance",
+              "get_route_template",
+              "validate_play",
+              "set_coverage",
+              "set_front",
+              "add_defender",
+              "remove_defender",
+              "move_defender",
+              "set_defender_assignment",
+              "set_personnel_package",
+              "set_pressure_package",
+              "set_overlay"
+            ]
+          },
+          "description": "Optional atomic tool names to return. Omit to return all operations."
+        },
+        "includeSchemas": {
+          "type": "boolean",
+          "default": true,
+          "description": "Set false to return only operation names and reduce tool output size."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Get football edit tools",
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "webmcp_playi_apply_edits",
+    "title": "Apply football edits",
+    "description": "Apply up to 20 validated atomic football operations to the active play as one visible, undoable editor update. The play remains unsaved for coach review.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "enum": [
+                  "move_player",
+                  "add_player",
+                  "remove_player",
+                  "set_player_color",
+                  "set_progression_order",
+                  "set_read_progression",
+                  "set_route",
+                  "set_route_custom",
+                  "clear_route",
+                  "add_hot_route",
+                  "remove_hot_route",
+                  "set_motion",
+                  "clear_motion",
+                  "set_blocking",
+                  "set_all_ol_protection_slide",
+                  "set_protection_slide",
+                  "apply_formation",
+                  "set_personnel",
+                  "mirror_formation",
+                  "shift_players",
+                  "set_ol_splits",
+                  "set_play_name",
+                  "append_play_notes",
+                  "add_tag",
+                  "remove_tag",
+                  "set_field_position",
+                  "set_down_distance",
+                  "get_route_template",
+                  "validate_play",
+                  "set_coverage",
+                  "set_front",
+                  "add_defender",
+                  "remove_defender",
+                  "move_defender",
+                  "set_defender_assignment",
+                  "set_personnel_package",
+                  "set_pressure_package",
+                  "set_overlay"
+                ]
+              },
+              "params": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "name",
+              "params"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "operations"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Apply football edits",
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "webmcp_playi_open_play",
+    "title": "Open a play",
+    "description": "Open a play from the current Playi playbook in the editor. Existing unsaved or pending work stays protected by Playi review dialogs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "playId": {
+          "type": "string",
+          "description": "Play ID returned by playi_get_context."
+        }
+      },
+      "required": [
+        "playId"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Open a play",
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "webmcp_playi_create_play",
+    "title": "Create a play",
+    "description": "Create and open an unsaved football-play draft through Playi subscription limits. Fails closed when current coach work needs resolution. Review the visible draft, then call playi_save_active_play to persist it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Optional folder ID returned by playi_get_context."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Create a play",
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "webmcp_playi_save_active_play",
+    "title": "Save the active play",
+    "description": "Explicitly save the active play after the coach has reviewed collaborative WebMCP edits.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Save the active play",
+      "readOnlyHint": false
+    }
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "name": "playi",
+  "displayName": "Playi",
+  "version": "0.1.0",
+  "description": "Design and edit football plays in Playi from Claude Code. Opens Playi in Chrome and uses the tools the app publishes through WebMCP: read the playbook, ask Playgent, apply validated edits the coach reviews on the canvas, and save.",
+  "author": { "name": "Playi", "url": "https://playi.app" },
+  "homepage": "https://playi.app",
+  "license": "MIT",
+  "repository": "https://github.com/JoshBohne/playi-plugins",
+  "keywords": ["football", "coaching", "playbook", "webmcp", "playi"]
+}

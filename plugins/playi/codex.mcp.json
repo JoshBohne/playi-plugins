@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "playi": {
+      "command": "node",
+      "args": ["./mcp/playi-webmcp.mjs"],
+      "cwd": ".",
+      "startup_timeout_sec": 60
+    }
+  }
+}
