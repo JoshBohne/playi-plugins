@@ -2,9 +2,9 @@
 
 Plugins that let coding agents work in [Playi](https://playi.app), the AI agent for football coaches.
 
-| Plugin                    | Hosts              | What it does                                                                                                                                  |
-| ------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`playi`](plugins/playi/) | Claude Code, Codex | Opens Playi in Chrome and gives the agent Playi's own play tools: read the playbook, ask Playgent, apply edits you review on the canvas, save |
+| Plugin                    | Hosts              | What it does                                                                                                                                                |
+| ------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`playi`](plugins/playi/) | Claude Code, Codex | Opens Playi in Chrome and gives the agent Playi's own play tools: read the playbook, generate plays with PlayGent, review and edit them on the canvas, save |
 
 ## Install
 

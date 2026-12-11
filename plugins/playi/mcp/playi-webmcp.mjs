@@ -5,8 +5,8 @@
  *
  * It runs a pinned Playwright MCP server, which opens Chrome with WebMCP enabled
  * and surfaces each page tool as `webmcp_<name>`, and filters that server down to
- * the Playi tools plus a few read-only browser tools. Playwright's click, type,
- * fill, and evaluate tools would let text on a page (a community play name, an
+ * the Playi tools plus browser navigation. Playwright's click, type,
+ * fill, read, and evaluate tools would let text on a page (a community play name, an
  * uploaded document) steer the signed-in coach's browser, so they are hidden from
  * `tools/list` and refused at `tools/call` without reaching the child.
  * `browser_navigate` is limited to Playi hosts for the same reason.
@@ -22,26 +22,23 @@
  */
 
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const PLAYWRIGHT_MCP_PACKAGE = '@playwright/mcp@0.0.82';
+export const PLAYWRIGHT_MCP_PACKAGE = '@playwright/mcp@0.0.87';
 
-const ALLOWED_BROWSER_TOOLS = new Set([
-  'browser_close',
-  'browser_navigate',
-  'browser_navigate_back',
-  'browser_snapshot',
-  'browser_tabs',
-  'browser_take_screenshot',
-  'browser_wait_for',
+const ALLOWED_BROWSER_TOOLS = new Set(['browser_navigate']);
+const ALLOWED_PROTOCOL_METHODS = new Set([
+  'initialize',
+  'notifications/initialized',
+  'notifications/cancelled',
+  'ping',
 ]);
-const PLAYI_WEBMCP_TOOL_PREFIX = 'webmcp_playi_';
-const DEFAULT_ALLOWED_HOSTS = ['playi.app', 'localhost'];
-const PLAYI_START_URL = 'https://www.playi.app/dashboard';
-const INTERNAL_ID_PREFIX = 'playi-webmcp-internal-';
+const DEFAULT_ALLOWED_HOSTS = ['playi.app', 'www.playi.app'];
+const PLAYI_START_URL = 'https://www.playi.app/playbook?surface=conversation';
 const BLOCKED_TOOL_ERROR = -32601;
 const INVALID_PARAMS_ERROR = -32602;
 const PAGE_TOOLS_MISSING_MESSAGE =
@@ -54,11 +51,11 @@ export function loadPlayiTools() {
   return JSON.parse(fs.readFileSync(path.join(moduleDir, 'playi-tools.json'), 'utf8'));
 }
 
-export function isAllowedTool(name) {
-  return ALLOWED_BROWSER_TOOLS.has(name) || String(name).startsWith(PLAYI_WEBMCP_TOOL_PREFIX);
+export function isAllowedTool(name, playiToolNames = new Set(loadPlayiTools().map((tool) => tool.name))) {
+  return ALLOWED_BROWSER_TOOLS.has(name) || playiToolNames.has(name);
 }
 
-/** A host is allowed when it equals an allowed host or is a subdomain of one. */
+/** Hostnames are exact unless a developer explicitly opts in to a wildcard. */
 export function isAllowedNavigation(url, allowedHosts) {
   let parsed;
   try {
@@ -68,8 +65,10 @@ export function isAllowedNavigation(url, allowedHosts) {
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
   if (parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname)) return false;
-  return allowedHosts.some(
-    (host) => parsed.hostname === host || parsed.hostname.endsWith(`.${host}`)
+  return allowedHosts.some((host) =>
+    host.startsWith('*.')
+      ? parsed.hostname.endsWith(`.${host.slice(2)}`)
+      : parsed.hostname === host
   );
 }
 
@@ -94,12 +93,21 @@ function screenClientMessage(message, state) {
     state.pendingToolLists.add(JSON.stringify(message.id));
     return { forward: message };
   }
-  if (message?.method !== 'tools/call') return { forward: message };
+  if (message?.method !== 'tools/call') {
+    if (ALLOWED_PROTOCOL_METHODS.has(message?.method)) return { forward: message };
+    if (message?.id === undefined) return { drop: true };
+    return { reply: errorResponse(message.id, BLOCKED_TOOL_ERROR,
+      `The Playi plugin does not expose ${String(message?.method)}.`) };
+  }
+  return screenToolCall(message, state);
+}
+
+function screenToolCall(message, state) {
   // A tools/call without an id cannot be answered or screened with a reply, so it never reaches the browser.
   if (!isRequest(message, 'tools/call')) return { drop: true };
 
   const name = message.params?.name;
-  if (!isAllowedTool(name)) {
+  if (!isAllowedTool(name, state.playiToolNames)) {
     return {
       reply: errorResponse(
         message.id,
@@ -120,29 +128,38 @@ function screenClientMessage(message, state) {
       };
     }
   }
-  if (state.playiToolNames.has(name)) state.pendingPlayiCalls.set(JSON.stringify(message.id), name);
   return { forward: message };
 }
 
 /** Allowed live tools, plus every Playi tool the page has not registered yet. */
 function mergeToolList(liveTools, state) {
-  const allowed = liveTools.filter((tool) => isAllowedTool(tool?.name));
-  const liveNames = new Set(allowed.map((tool) => tool.name));
-  return [...allowed, ...state.playiTools.filter((tool) => !liveNames.has(tool.name))];
+  return [
+    ...liveTools.filter((tool) => ALLOWED_BROWSER_TOOLS.has(tool?.name)),
+    ...state.playiTools,
+  ];
+}
+
+function stableSchema(value) {
+  if (Array.isArray(value)) return value.map(stableSchema);
+  if (Object.prototype.toString.call(value) === '[object Object]') {
+    return Object.fromEntries(
+      Object.entries(value).sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, nested]) => [key, stableSchema(nested)])
+    );
+  }
+  return value;
 }
 
 function recordLivePageTools(tools, state) {
-  state.livePageTools = new Set(
-    tools.map((tool) => tool?.name).filter((name) => state.playiToolNames.has(name))
-  );
+  state.livePageTools.clear();
+  state.schemaDrift.clear();
   for (const tool of tools) {
     const expected = state.playiTools.find((candidate) => candidate.name === tool?.name);
-    if (!expected || state.warnedSchemaDrift.has(tool.name)) continue;
-    if (JSON.stringify(expected.inputSchema) !== JSON.stringify(tool.inputSchema)) {
-      state.warnedSchemaDrift.add(tool.name);
-      process.stderr.write(
-        `playi-webmcp: ${tool.name} input schema on the page differs from playi-tools.json; regenerate the plugin manifest.\n`
-      );
+    if (!expected) continue;
+    if (JSON.stringify(stableSchema(expected.inputSchema)) !== JSON.stringify(stableSchema(tool.inputSchema))) {
+      state.schemaDrift.add(tool.name);
+    } else {
+      state.livePageTools.add(tool.name);
     }
   }
 }
@@ -158,33 +175,21 @@ function answerToolList(message, state) {
 }
 
 /** A Playi call that failed because the page had not registered the tool gets sign-in guidance. */
-function answerPlayiCall(message, key, state) {
-  const playiTool = state.pendingPlayiCalls.get(key);
-  state.pendingPlayiCalls.delete(key);
-  const failed = message.error !== undefined || message.result?.isError === true;
-  if (!playiTool || !failed || state.livePageTools.has(playiTool)) return message;
-  return {
-    jsonrpc: '2.0',
-    id: message.id,
-    result: { content: [{ type: 'text', text: PAGE_TOOLS_MISSING_MESSAGE }], isError: true },
-  };
+function missingPageTool(id) {
+  return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: PAGE_TOOLS_MISSING_MESSAGE }], isError: true } };
 }
 
-/**
- * Handle one server→client message. Returns the message to send to the client,
- * or null when the message answered one of the bridge's own requests.
- */
-function handleServerMessage(message, state, requestLiveTools) {
-  if (message?.method === 'notifications/tools/list_changed') requestLiveTools();
-  if (message?.id === undefined) return message;
-
-  const key = JSON.stringify(message.id);
-  if (state.internalRequestIds.delete(key)) {
-    if (Array.isArray(message.result?.tools)) recordLivePageTools(message.result.tools, state);
+function currentPageUrl(message) {
+  if (message.error || message.result?.isError) return null;
+  const content = message.result?.content;
+  if (!Array.isArray(content) || content.length !== 1 || content[0]?.type !== 'text') return null;
+  const match = content[0].text.match(/(?:^|\n)### Result\n([^\n]+)(?:\n|$)/);
+  if (!match?.[1].startsWith('"') || !match[1].endsWith('"')) return null;
+  try {
+    return JSON.parse(match[1]);
+  } catch {
     return null;
   }
-  if (state.pendingToolLists.delete(key)) return answerToolList(message, state);
-  return answerPlayiCall(message, key, state);
 }
 
 /** Split a stream into newline-delimited lines, holding partial chunks until complete. */
@@ -233,9 +238,11 @@ export function startProxy({
     playiToolNames: new Set(playiTools.map((tool) => tool.name)),
     livePageTools: new Set(),
     pendingToolLists: new Set(),
-    pendingPlayiCalls: new Map(),
-    warnedSchemaDrift: new Set(),
-    internalRequestIds: new Set(),
+    schemaDrift: new Set(),
+    pendingCalls: new Map(),
+    internalRequests: new Map(),
+    queuedCalls: [],
+    activeCall: false,
   };
   const child = spawn(command, args, {
     stdio: ['pipe', 'pipe', 'inherit'],
@@ -246,12 +253,124 @@ export function startProxy({
     process.stderr.write(`playi-webmcp: browser server input closed: ${error.message}\n`);
   });
   const send = (stream, message) => stream.write(`${JSON.stringify(message)}\n`);
-  let internalRequests = 0;
+  const requestInternal = (kind, params, context) => {
+    const id = `playi-webmcp-${randomUUID()}`;
+    state.internalRequests.set(JSON.stringify(id), { kind, context });
+    send(child.stdin, { jsonrpc: '2.0', id, method: kind === 'list' ? 'tools/list' : 'tools/call', params });
+  };
   const requestLiveTools = () => {
-    internalRequests += 1;
-    const id = `${INTERNAL_ID_PREFIX}${internalRequests}`;
-    state.internalRequestIds.add(JSON.stringify(id));
-    send(child.stdin, { jsonrpc: '2.0', id, method: 'tools/list', params: {} });
+    requestInternal('list', {});
+  };
+  const checkOrigin = (phase, context) => {
+    requestInternal('origin', {
+      name: 'browser_evaluate',
+      arguments: { function: '() => window.location.href' },
+    }, { phase, ...context });
+  };
+  const forwardCall = (message) => {
+    state.pendingCalls.set(JSON.stringify(message.id), { name: message.params.name });
+    send(child.stdin, message);
+  };
+  const finishCall = () => {
+    const next = state.queuedCalls.shift();
+    state.activeCall = Boolean(next);
+    if (next) globalThis.queueMicrotask(() => startCall(next));
+  };
+  const startCall = (message) => {
+    const name = message.params.name;
+    if (state.schemaDrift.has(name)) {
+      send(output, errorResponse(message.id, INVALID_PARAMS_ERROR,
+        `${name} does not match the Playi plugin manifest. Update the plugin before calling it.`));
+      finishCall();
+      return;
+    }
+    state.activeCall = true;
+    if (message.params.name === 'browser_navigate') forwardCall(message);
+    else checkOrigin('before', { call: message });
+  };
+  const dispatchClient = (message) => {
+    const decision = screenClientMessage(message, state);
+    if (!decision.forward || message.method !== 'tools/call') return decision;
+    if (state.activeCall) state.queuedCalls.push(message);
+    else startCall(message);
+    return { drop: true };
+  };
+
+  const answerVerifiedCall = ({ reply, name }) => {
+    if (name !== 'browser_navigate') {
+      send(output, reply);
+    } else if (reply.error || reply.result?.isError) {
+      send(output, errorResponse(reply.id, -32603, 'Could not open the Playi page.'));
+    } else {
+      // Navigation responses may contain an untrusted redirect page. A fresh
+      // snapshot is gated separately, so return only a verified success signal.
+      send(output, { jsonrpc: '2.0', id: reply.id,
+        result: { content: [{ type: 'text', text: 'Opened a verified Playi page.' }] } });
+    }
+    finishCall();
+  };
+
+  const handleInternalResponse = (message, internal) => {
+    if (internal.kind === 'refresh') {
+      // Keep the page snapshot private. Only consume the refreshed tool schemas.
+      requestInternal('list', {}, internal.context);
+      return null;
+    }
+    if (internal.kind === 'list') {
+      recordLivePageTools(Array.isArray(message.result?.tools) ? message.result.tools : [], state);
+      if (internal.context?.call) checkOrigin('before', internal.context);
+      return null;
+    }
+    const url = currentPageUrl(message);
+    if (!url || !isAllowedNavigation(url, state.allowedHosts)) {
+      state.livePageTools.clear();
+      const id = internal.context.phase === 'before'
+        ? internal.context.call.id : internal.context.reply.id;
+      const message = internal.context.phase === 'before'
+        ? PAGE_TOOLS_MISSING_MESSAGE
+        : 'Playi could not verify the result. Do not repeat the call. Check the play in Playi first.';
+      send(output, errorResponse(id, INVALID_PARAMS_ERROR, message));
+      finishCall();
+    } else if (internal.context.phase === 'before') {
+      const call = internal.context.call;
+      if (state.schemaDrift.has(call.params.name)) {
+        send(output, errorResponse(call.id, INVALID_PARAMS_ERROR,
+          'The Playi tool schema changed. Update the plugin before calling it.'));
+        finishCall();
+      } else if (state.livePageTools.has(call.params.name)) {
+        forwardCall(call);
+      } else if (!internal.context.refreshed) {
+        // Playwright discovers WebMCP tools on snapshots. Login and hydration
+        // can finish after the navigation snapshot. Refresh once before dispatch.
+        requestInternal('refresh', { name: 'browser_snapshot', arguments: { depth: 1 } },
+          { call, refreshed: true });
+      } else {
+        send(output, missingPageTool(call.id));
+        finishCall();
+      }
+    } else {
+      answerVerifiedCall(internal.context);
+    }
+    return null;
+  };
+
+  const handleChildMessage = (message) => {
+    if (message?.method === 'notifications/tools/list_changed') requestLiveTools();
+    if (message?.id === undefined) return message;
+    const key = JSON.stringify(message.id);
+    const internal = state.internalRequests.get(key);
+    if (internal) {
+      state.internalRequests.delete(key);
+      return handleInternalResponse(message, internal);
+    }
+    if (state.pendingToolLists.delete(key)) return answerToolList(message, state);
+    const call = state.pendingCalls.get(key);
+    if (call) {
+      state.pendingCalls.delete(key);
+      checkOrigin('after', { reply: message, name: call.name });
+      return null;
+    }
+    return message;
   };
 
   onLines(input, (line) => {
@@ -261,7 +380,7 @@ export function startProxy({
       return;
     }
     const messages = Array.isArray(parsed.value) ? parsed.value : [parsed.value];
-    const decisions = messages.map((message) => screenClientMessage(message, state));
+    const decisions = messages.map(dispatchClient);
     const forwarded = decisions.filter((d) => 'forward' in d).map((d) => d.forward);
     const replies = decisions.filter((d) => 'reply' in d).map((d) => d.reply);
     if (Array.isArray(parsed.value)) {
@@ -279,7 +398,7 @@ export function startProxy({
     const parsed = parseJson(line);
     if (!parsed.ok) return;
     const handled = (Array.isArray(parsed.value) ? parsed.value : [parsed.value])
-      .map((message) => handleServerMessage(message, state, requestLiveTools))
+      .map(handleChildMessage)
       .filter((message) => message !== null);
     if (handled.length === 0) return;
     send(output, Array.isArray(parsed.value) ? handled : handled[0]);

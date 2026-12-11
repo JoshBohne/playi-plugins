@@ -1,6 +1,6 @@
 # Playi plugin for Claude Code and Codex
 
-Work in your Playi playbook from a coding agent. The plugin opens Playi in Google Chrome. You sign in there once. The agent then uses the tools Playi publishes through [WebMCP](https://webmachinelearning.github.io/webmcp/) to read plays, ask Playgent, and apply validated edits. Edits show up on your canvas unsaved until you approve them.
+Ask your agent to open a play and change one assignment. The plugin opens your playbook in Chrome with Playi’s chat and navigation closed. Review the change on the field, then ask the agent to save. Your agent can analyze plays and draw directly without spending Playi AI allowance.
 
 ## What it contains
 
@@ -17,12 +17,19 @@ The Playi tools come from the Playi web app itself. The plugin adds no Playi API
 
 ## Tools the agent sees
 
-- `webmcp_playi_get_context`, `webmcp_playi_run_diagnostics`, `webmcp_playi_ask_playgent`, `webmcp_playi_get_edit_tools`, `webmcp_playi_apply_edits`, `webmcp_playi_open_play`, `webmcp_playi_create_play`, `webmcp_playi_save_active_play`. They work once a signed-in Playi page is open.
-- `browser_navigate` (Playi hosts only), `browser_snapshot`, `browser_take_screenshot`, `browser_wait_for`, `browser_tabs`, `browser_navigate_back`, `browser_close`.
+- `webmcp_playi_get_context`, `webmcp_playi_run_diagnostics`, `webmcp_playi_ask_playgent`, `webmcp_playi_get_edit_tools`, `webmcp_playi_apply_edits`, `webmcp_playi_open_play`, `webmcp_playi_create_play`, `webmcp_playi_generate_play`, `webmcp_playi_resolve_generated_draft`, `webmcp_playi_save_active_play`. They work once a signed-in Playi page is open.
+- `webmcp_playi_search_assets`, `webmcp_playi_open_asset`, `webmcp_playi_open_workspace`, `webmcp_playi_read_active_asset`, `webmcp_playi_propose_asset_edits` extend the same browser session to the Library and coaching documents. Reads include a revision and the clicked section or call id; proposals reject stale revisions and never save by themselves.
+- `browser_navigate` (the Playi site by default). The browser stays visible so the coach can inspect the canvas directly.
 
 The Playi tools are listed from the start, even before Playi is open, because Codex does not refresh its tool list mid-session. Calling one before a signed-in Playi page is open returns instructions to navigate and sign in.
 
-The bridge hides Playwright's click, type, fill, file-upload, and script tools and refuses calls to them. Text on a page (a shared play name, an uploaded document) therefore cannot steer your signed-in browser beyond the Playi tools.
+The bridge hides Playwright's click, type, fill, file-upload, script, snapshot, screenshot, wait, and tab-navigation tools and refuses calls to them. It checks the current page address before and after calls and refuses page tools whose schema differs from the plugin manifest. Text on a page (a shared play name, an uploaded document) therefore cannot steer your signed-in browser beyond the Playi tools.
+
+## Conversation workspace
+
+Open Playi with `?surface=conversation` for compact workspace chrome and closed navigation/chat. The same mode works across the Library and document editors. Library search covers all existing asset families; structured edits currently support call sheets, installs, practice plans, and game plans. Workspace navigation also opens Second Brain, Coach DNA, schedule, team, and concepts through their existing access gates.
+
+The browser bridge is distinct from OpenAI's native MCP Apps extensions. Native sidebar/panel resources, composer mentions, multiplayer drafts, and anchored comment threads require additional server work and are not provided by this plugin version. Uploaded assets still use their Library viewer.
 
 ## Requirements
 
@@ -52,18 +59,18 @@ codex plugin marketplace add JoshBohne/playi-plugins
 codex plugin add playi@playi
 ```
 
-Then ask the agent something like "Open my Playi playbook and tell me which plays beat Cover 2". Chrome opens. Sign in to Playi in that window the first time.
+Then ask the agent something like "Use Playi to draw a Trips Right Mesh play against Cover 2 and show me the canvas." Chrome opens. Sign in to Playi in that window the first time.
 
 Google sign-in in this window is untested. Google can refuse sign-in in a browser started by automation software. If it does, sign in with email and password.
 
 ## Data and privacy
 
 - The Chrome profile, including your Playi sign-in, lives in `${CLAUDE_PLUGIN_DATA}/chrome-profile` under Claude Code and `~/.playi/webmcp/chrome-profile` under Codex, which does not give MCP servers a plugin data directory. Using both hosts means two profiles and two sign-ins. Delete a profile folder to sign that host out.
-- Screenshots and page snapshots are written to the `output` folder beside the profile.
-- `webmcp_playi_ask_playgent` uses your Playi AI allowance, exactly like asking in the app.
+- Playi changes appear in the Chrome window for the coach's review.
+- `webmcp_playi_ask_playgent` and `webmcp_playi_generate_play` use your Playi AI allowance, exactly like asking in the app.
 
 ## Local development
 
-To work against a local Playi build, give the agent its dev URL. Loopback and `*.localhost` hosts are allowed. Add other hosts with `--allow-host <host>` in `.mcp.json`.
+To work against a local Playi build, add its exact host with `--allow-host localhost` or `--allow-host 127.0.0.1` in `.mcp.json`. For a worktree host such as `wt.web.playi.localhost`, pass `--allow-host wt.web.playi.localhost`; `--allow-host '*.localhost'` deliberately permits every local subdomain. Loopback is never enabled by the published default.
 
 This plugin is developed in Playi's private repository and published to [JoshBohne/playi-plugins](https://github.com/JoshBohne/playi-plugins). `mcp/playi-tools.json` is generated from the web app's tool definitions there, so edit the tools in Playi rather than here.

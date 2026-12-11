@@ -1,8 +1,11 @@
 {
   "name": "playi",
-  "version": "0.1.0",
-  "description": "Design and edit football plays in Playi from Codex. Opens Playi in Chrome and uses the tools the app publishes through WebMCP: read the playbook, ask Playgent, apply validated edits the coach reviews on the canvas, and save.",
-  "author": { "name": "Playi", "url": "https://playi.app" },
+  "version": "0.2.1",
+  "description": "Open your Playi playbook, read assignments, and review route changes on the football canvas. Your agent can draw plays directly. PlayGent is optional.",
+  "author": {
+    "name": "Playi",
+    "url": "https://playi.app"
+  },
   "homepage": "https://playi.app",
   "license": "MIT",
   "repository": "https://github.com/JoshBohne/playi-plugins",
@@ -11,8 +14,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Playi",
-    "shortDescription": "Design football plays with your coding agent",
-    "longDescription": "Work in your Playi playbook from Codex. The plugin opens Playi in Chrome, where you sign in once, and gives Codex the tools Playi publishes through WebMCP. Edits appear on the play canvas unsaved until you approve them.",
+    "shortDescription": "Coach, plan, and design plays with your agent",
+    "longDescription": "Open your Playi playbook, read assignments, and review route changes on the football canvas. Your agent can draw plays directly. PlayGent is optional. The plugin uses your signed-in Chrome session.",
     "developerName": "Playi",
     "category": "Productivity",
     "capabilities": [],

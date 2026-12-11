@@ -19,7 +19,8 @@
     },
     "annotations": {
       "title": "Get Playi context",
-      "readOnlyHint": true
+      "readOnlyHint": true,
+      "untrustedContentHint": true
     }
   },
   {
@@ -33,7 +34,8 @@
     },
     "annotations": {
       "title": "Run Playi diagnostics",
-      "readOnlyHint": true
+      "readOnlyHint": true,
+      "untrustedContentHint": true
     }
   },
   {
@@ -57,7 +59,9 @@
     },
     "annotations": {
       "title": "Consult PlayGent",
-      "readOnlyHint": true
+      "readOnlyHint": true,
+      "untrustedContentHint": true,
+      "consequentialHint": true
     }
   },
   {
@@ -130,10 +134,26 @@
   {
     "name": "webmcp_playi_apply_edits",
     "title": "Apply football edits",
-    "description": "Apply up to 20 validated atomic football operations to the active play as one visible, undoable editor update. The play remains unsaved for coach review.",
+    "description": "Apply up to 20 validated football operations without another model call. Use reviewMode propose for the existing Accept/Discard review, or direct for an undoable unsaved draft. Supply expectedPlayId and expectedEditorRevision from context to reject stale targets.",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "reviewMode": {
+          "type": "string",
+          "enum": [
+            "direct",
+            "propose"
+          ],
+          "default": "direct"
+        },
+        "expectedPlayId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expectedEditorRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
         "operations": {
           "type": "array",
           "minItems": 1,
@@ -203,6 +223,8 @@
     },
     "annotations": {
       "title": "Apply football edits",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
       "readOnlyHint": false
     }
   },
@@ -225,6 +247,8 @@
     },
     "annotations": {
       "title": "Open a play",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
       "readOnlyHint": false
     }
   },
@@ -252,6 +276,70 @@
     },
     "annotations": {
       "title": "Create a play",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "webmcp_playi_generate_play",
+    "title": "Generate a football play",
+    "description": "Start PlayGent creating a complete validated play. Returns promptly; poll playi_get_context generation for the completion receipt. The play appears as an unsaved canvas draft. Do not restart a running generation.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "The coach's football concept, personnel, situation, and constraints."
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Optional destination folder ID from playi_get_context."
+        },
+        "waitForResult": {
+          "type": "boolean",
+          "default": false,
+          "description": "Leave false for browser clients with short tool timeouts. True waits for the full generation turn."
+        }
+      },
+      "required": [
+        "instruction"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Generate a football play",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "webmcp_playi_resolve_generated_draft",
+    "title": "Open or discard a generated draft",
+    "description": "Open the play PlayGent generated while the coach was editing, or discard that pending draft. Opening requires a clean canvas.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "open",
+            "discard"
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Open or discard a generated draft",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
       "readOnlyHint": false
     }
   },
@@ -266,6 +354,275 @@
     },
     "annotations": {
       "title": "Save the active play",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "webmcp_playi_search_assets",
+    "title": "Search the Playi Library",
+    "description": "Find call sheets, installs, practice plans, game plans, wristbands, presentations, exports, and uploads in the coach’s Library. Returns at most 30 recent matches without document contents.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "query": {
+          "default": "",
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Search the Playi Library",
+      "readOnlyHint": true,
+      "untrustedContentHint": true
+    }
+  },
+  {
+    "name": "webmcp_playi_open_asset",
+    "title": "Open a Library document",
+    "description": "Open a Library asset in its existing Playi editor. Refuses to navigate away from pending coach work. Uploaded files must be opened from the Library viewer.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "assetId"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Open a Library document",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "webmcp_playi_open_workspace",
+    "title": "Open a Playi workspace",
+    "description": "Open the Library, playbook, Second Brain, Coach DNA, schedule, team, or football concepts using Playi’s existing navigation and access gates.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "destination": {
+          "type": "string",
+          "enum": [
+            "library",
+            "playbook",
+            "second_brain",
+            "coach_dna",
+            "schedule",
+            "team",
+            "concepts"
+          ]
+        }
+      },
+      "required": [
+        "destination"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Open a Playi workspace",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "webmcp_playi_read_active_asset",
+    "title": "Read the active coaching document",
+    "description": "Read the exact document open in Playi, selected section/range, review state, and revision. Use its revision and target ids for a surgical edit without calling PlayGent.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Read the active coaching document",
+      "readOnlyHint": true,
+      "untrustedContentHint": true
+    }
+  },
+  {
+    "name": "webmcp_playi_propose_asset_edits",
+    "title": "Propose structured document edits",
+    "description": "Propose up to 20 surgical edits to the open call sheet, install, practice plan, or game plan. No model call and no save. The coach reviews the existing Apply/Cancel card. Supply assetId and expectedRevision from playi_read_active_asset; stale revisions are rejected.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expectedRevision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "operations": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "const": "set_title"
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "const": "set_notes"
+                  },
+                  "value": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "targetId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "const": "rename_section"
+                  },
+                  "targetId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "name",
+                  "targetId",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "const": "set_period_duration"
+                  },
+                  "targetId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 240
+                  }
+                },
+                "required": [
+                  "name",
+                  "targetId",
+                  "minutes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "const": "set_call"
+                  },
+                  "targetId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "value": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "playId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "targetId",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "assetId",
+        "expectedRevision",
+        "operations"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Propose structured document edits",
+      "untrustedContentHint": true,
+      "consequentialHint": true,
       "readOnlyHint": false
     }
   }
