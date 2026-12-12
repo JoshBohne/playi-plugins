@@ -1,34 +1,28 @@
-# Playi plugins
+# Playi for Claude Code and Codex
 
-Plugins that let coding agents work in [Playi](https://playi.app), the AI agent for football coaches.
+Draw a football play in [Playi](https://www.playi.app), see the diagram in chat and review changes on the field in Chrome. Your agent can use a saved play or start from a formation, route combination or library play. PlayGent is optional.
 
-| Plugin                    | Hosts              | What it does                                                                                                                                                |
-| ------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`playi`](plugins/playi/) | Claude Code, Codex | Opens Playi in Chrome and gives the agent Playi's own play tools: read the playbook, generate plays with PlayGent, review and edit them on the canvas, save |
+> Draw Gun Trips Mesh. Show me the play, then change only X to a corner. Leave it unsaved.
+
+Use Chrome 149 or later, Node.js 20 or later with `npx`, and a Playi account.
 
 ## Install
 
-Claude Code:
+### Claude Code
 
 ```bash
 claude plugin marketplace add JoshBohne/playi-plugins
-```
-
-```bash
 claude plugin install playi@playi
 ```
 
-Codex:
+### Codex
 
 ```bash
 codex plugin marketplace add JoshBohne/playi-plugins
-```
-
-```bash
 codex plugin add playi@playi
 ```
 
-Requirements, privacy details, and how the plugin keeps the agent inside Playi's validated tools are in the [plugin README](plugins/playi/README.md).
+Sign in to Playi in the Chrome window the plugin opens. See the [plugin guide](plugins/playi/README.md) for review, privacy and troubleshooting.
 
 ## Support
 

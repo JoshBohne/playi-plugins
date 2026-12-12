@@ -27,10 +27,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPageResult } from './page-result.mjs';
 
 export const PLAYWRIGHT_MCP_PACKAGE = '@playwright/mcp@0.0.87';
 
 const ALLOWED_BROWSER_TOOLS = new Set(['browser_navigate']);
+const PREVIEW_TOOL = 'webmcp_playi_preview_play';
 const ALLOWED_PROTOCOL_METHODS = new Set([
   'initialize',
   'notifications/initialized',
@@ -268,7 +270,8 @@ export function startProxy({
     }, { phase, ...context });
   };
   const forwardCall = (message) => {
-    state.pendingCalls.set(JSON.stringify(message.id), { name: message.params.name });
+    const { name, arguments: args } = message.params;
+    state.pendingCalls.set(JSON.stringify(message.id), { name, target: name === PREVIEW_TOOL ? args : undefined });
     send(child.stdin, message);
   };
   const finishCall = () => {
@@ -296,9 +299,15 @@ export function startProxy({
     return { drop: true };
   };
 
-  const answerVerifiedCall = ({ reply, name }) => {
+  const answerVerifiedCall = ({ reply, name, target }) => {
     if (name !== 'browser_navigate') {
-      send(output, reply);
+      const result = !reply.error && readPageResult(reply.result, name, target);
+      send(output, result
+        ? { jsonrpc: '2.0', id: reply.id, result }
+        : errorResponse(reply.id, -32603, name === PREVIEW_TOOL
+          ? 'Read fresh Playi context and confirm the requested diagram is available.'
+          : 'Could not verify the Playi result. Check the play in Playi before repeating a call.'));
+
     } else if (reply.error || reply.result?.isError) {
       send(output, errorResponse(reply.id, -32603, 'Could not open the Playi page.'));
     } else {
@@ -367,7 +376,7 @@ export function startProxy({
     const call = state.pendingCalls.get(key);
     if (call) {
       state.pendingCalls.delete(key);
-      checkOrigin('after', { reply: message, name: call.name });
+      checkOrigin('after', { reply: message, ...call });
       return null;
     }
     return message;

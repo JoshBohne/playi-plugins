@@ -1,8 +1,8 @@
 {
   "name": "playi",
   "displayName": "Playi",
-  "version": "0.2.2",
-  "description": "Open your Playi playbook, read assignments, and review route changes on the football canvas. Your agent can draw plays directly. PlayGent is optional.",
+  "version": "0.3.0",
+  "description": "Draw football plays, redesign a saved play and review the diagram with your agent. Use your Playi playbook and coaching notes. PlayGent is optional.",
   "author": {
     "name": "Playi",
     "url": "https://playi.app"
