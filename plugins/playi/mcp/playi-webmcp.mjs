@@ -461,6 +461,11 @@ function main(argv) {
   });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Older Node releases lack import.meta.main. A host's plugin cache may be symlinked.
+const entry = process.argv[1];
+if (
+  import.meta.main ??
+  (entry && fs.existsSync(entry) && fs.realpathSync(entry) === fileURLToPath(import.meta.url))
+) {
   main(process.argv.slice(2));
 }
