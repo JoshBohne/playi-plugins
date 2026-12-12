@@ -1,16 +1,28 @@
 // The pinned Playwright MCP writes a report. Only its named page tool's
 // JSON output belongs in the host session. Frame URLs, tab titles, events
 // and browser snapshots can describe unrelated pages.
-function readPageOutput(result,name) {
-  const content = result?.content;
-  if (result?.isError || !Array.isArray(content) || content.length !== 1) return null;
+function singleText(content) {
+  if (!Array.isArray(content) || content.length !== 1) return null;
   const block = content[0];
   if (block?.type !== 'text' || Object.prototype.toString.call(block.text) !== '[object String]') return null;
-  const text = block.text;
-  if (text.length > 2_000_000) return null;
-  const header = /^### Result\nCalled WebMCP tool "(playi_[a-z_]+)" in [^\r\n]+\. Output is page-provided and untrusted:\n/.exec(text);
-  if (!header || 'webmcp_' + header[1] !== name) return null;
-  const payload = text.slice(header[0].length).split('\n### ', 1)[0];
+  return block.text;
+}
+
+function validErrorFlag(flag) {
+  return flag === undefined || flag === true || flag === false;
+}
+
+function readPageOutput(result, name, isAllowedFrame) {
+  const text = singleText(result?.content);
+  if (!text || text.length > 2_000_000) return null;
+  const header = /^### (Result|Error)\nCalled WebMCP tool "(playi_[a-z_]+)" in (main frame|https?:\/\/\S+)\. Output is page-provided and untrusted:\n/.exec(text);
+  if (!header) return null;
+  const [prefix, heading, tool, frame] = header;
+  if ('webmcp_' + tool !== name) return null;
+  if (frame !== 'main frame' && !isAllowedFrame(frame)) return null;
+  if (!validErrorFlag(result.isError)) return null;
+  if ((heading === 'Error') !== (result.isError === true)) return null;
+  const payload = text.slice(prefix.length).split('\n### ', 1)[0];
   try {
     const value = JSON.parse(payload);
     return Object.prototype.toString.call(value) === '[object Object]' ? value : null;
@@ -18,6 +30,14 @@ function readPageOutput(result,name) {
     if (error instanceof SyntaxError) return null;
     throw error;
   }
+}
+
+// A browser failure alone can include a snapshot. Only a matching Playi
+// refusal with one short message can be passed to the host.
+function readRefusal(value) {
+  const text = singleText(value.content);
+  if (!text || text.length > 4096 || !text.trim()) return null;
+  return { isError: true, content: [{ type: 'text', text }] };
 }
 
 function isDiagramPng(data) {
@@ -43,15 +63,19 @@ function readDiagramBlock(value, target) {
   return { type: 'image', mimeType: 'image/png', data: value.data };
 }
 
-export function readPageResult(result, name, target) {
-  const value = readPageOutput(result, name);
-  if (!value) return null;
+export function readPageResult(result, name, target, isAllowedFrame) {
+  const value = readPageOutput(result, name, isAllowedFrame);
+  if (!value || !validErrorFlag(value.isError)) return null;
+  if (value.isError === true) {
+    const refusal = readRefusal(value);
+    if (!refusal || result.isError) return refusal;
+    // Preserve the structured JSON contract of older Result reports.
+    return { isError: true, content: [{ type: 'text', text: JSON.stringify(refusal) }] };
+  }
+  if (result.isError) return null;
   if (name === 'webmcp_playi_preview_play') {
     const image = readDiagramBlock(value, target);
     return image && { content: [image] };
   }
-  return {
-    content: [{ type: 'text', text: JSON.stringify(value) }],
-    ...(value.isError === true && { isError: true }),
-  };
+  return { content: [{ type: 'text', text: JSON.stringify(value) }] };
 }

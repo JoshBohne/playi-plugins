@@ -299,9 +299,10 @@ export function startProxy({
     return { drop: true };
   };
 
+  const isAllowedFrame = (url) => isAllowedNavigation(url, state.allowedHosts);
   const answerVerifiedCall = ({ reply, name, target }) => {
     if (name !== 'browser_navigate') {
-      const result = !reply.error && readPageResult(reply.result, name, target);
+      const result = !reply.error && readPageResult(reply.result, name, target, isAllowedFrame);
       send(output, result
         ? { jsonrpc: '2.0', id: reply.id, result }
         : errorResponse(reply.id, -32603, name === PREVIEW_TOOL

@@ -1,7 +1,7 @@
 {
   "name": "playi",
   "displayName": "Playi",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Draw football plays, redesign a saved play and review the diagram with your agent. Use your Playi playbook and coaching notes. PlayGent is optional.",
   "author": {
     "name": "Playi",
