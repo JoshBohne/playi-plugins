@@ -30,6 +30,7 @@ Ask your agent to open Playi. Sign in directly in the Chrome window it opens. If
 
 - **Draw** — “Draw Gun Trips Mesh. Show me the diagram and flag any assignment problems.”
 - **Redesign** — “Make a copy of Friday Mesh. Change X to a corner and leave the other ten assignments alone.”
+- **Teach** — “Show the read order on the field and hide the blocking labels.”
 - **Review** — “Open Friday Mesh. Propose a five-yard out for X and show me both diagrams.”
 - **Adjust a preset** — Select a preset in Playi, then try “Against Pressure, give X a hot slant. Keep Base unchanged.”
 - **Use my system** — “Look up ‘Cloud’ in my Second Brain. Cite the dated source and use that call when drawing the play.”
@@ -38,7 +39,7 @@ The agent can draw directly on a new draft. On an existing play, review the prop
 
 If your plan includes presets, you can select one on the field and review changes to its players and defense. Playi saves presets with their play. If you also changed Base or another preset, review and save the full play in Playi. Older versions stay read-only.
 
-The diagram tool returns an image of the field. How it appears in chat depends on the host. You can always review the field in Chrome.
+On Base, display requests change the switches in Properties immediately. They leave the play intact. Diagrams in chat use your export preferences.
 
 ## Data and cost
 

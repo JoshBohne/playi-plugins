@@ -2,7 +2,7 @@
   {
     "name": "webmcp_playi_get_context",
     "title": "Get Playi context",
-    "description": "Read the active play, selection, revision and review state. Defaults to summary. Request full for player geometry, coaching notes and assignments. Only five plays and folders are previewed. Use playi_search_playbook for more. History is read only. An activePreset permits reviewed edits to that preset only.",
+    "description": "Read the active play, selection, revision and review state. Defaults to summary. Request full for player geometry, assignments, coaching notes and enabled editor layers. Only five plays and folders are previewed. Use playi_search_playbook for more. History is read only. An activePreset permits reviewed edits to that preset only.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -66,7 +66,7 @@
   {
     "name": "webmcp_playi_preview_play",
     "title": "Show a play diagram",
-    "description": "Show the active drawing or the coach’s selected proposal as an image. Use the play ID, revision and, for a preset, activePreset.id as expectedPresetId. No save or model call.",
+    "description": "Show the active drawing or the coach’s selected proposal as an image using diagram preferences, independent of editor layers. Use the play ID, revision and, for a preset, activePreset.id as expectedPresetId. No save or model call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -224,7 +224,7 @@
   {
     "name": "webmcp_playi_apply_edits",
     "title": "Apply football edits",
-    "description": "Propose up to 20 edits with the play ID and revision from context. For the visible preset also pass activePreset.id as expectedPresetId. Use direct only on a new unsaved Base draft created here. validate_play alone checks the drawing. No model call.",
+    "description": "Propose up to 20 edits with the play ID and revision from context. For the visible preset also pass activePreset.id as expectedPresetId. Use direct only on a new unsaved Base draft created here. On Base, set_overlay changes the editor display immediately and get_route_template returns offsets. validate_play checks the drawing. No model call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
