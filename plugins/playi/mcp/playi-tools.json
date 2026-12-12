@@ -106,6 +106,48 @@
     }
   },
   {
+    "name": "webmcp_playi_preview_canvas",
+    "title": "Show the canvas with the coach’s layers",
+    "description": "Show one fitted play or preset in the editor’s field direction, with its visible layers. Use active or the selected proposal, the play ID, revision and activePreset.id as expectedPresetId when present. No other fields, chat, save or model call.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "expectedPlayId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expectedEditorRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedPresetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "view": {
+          "default": "active",
+          "type": "string",
+          "enum": [
+            "active",
+            "proposal"
+          ]
+        }
+      },
+      "required": [
+        "expectedPlayId",
+        "expectedEditorRevision"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Show the canvas with the coach’s layers",
+      "readOnlyHint": true,
+      "untrustedContentHint": true
+    }
+  },
+  {
     "name": "webmcp_playi_run_diagnostics",
     "title": "Run Playi diagnostics",
     "description": "Inspect safe local WebMCP, app-shell, canvas, boot, and review-state diagnostics without changing or saving the active play.",

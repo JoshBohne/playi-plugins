@@ -35,11 +35,13 @@ Ask your agent to open Playi. Sign in directly in the Chrome window it opens. If
 - **Adjust a preset** — Select a preset in Playi, then try “Against Pressure, give X a hot slant. Keep Base unchanged.”
 - **Use my system** — “Look up ‘Cloud’ in my Second Brain. Cite the dated source and use that call when drawing the play.”
 
+Ask to see the canvas to check which routes, reads, coverages or gaps are showing. The image fits one play or preset to the frame. It follows the field direction and display switches. Ask for the export diagram to use your export settings instead.
+
 The agent can draw directly on a new draft. On an existing play, review the proposal on the field. Accepting changes the editor. Ask to save when ready. If you edit while the agent is working, it must read the current revision again. The agent should confirm the save receipt before reporting success.
 
 If your plan includes presets, you can select one on the field and review changes to its players and defense. Playi saves presets with their play. If you also changed Base or another preset, review and save the full play in Playi. Older versions stay read-only.
 
-On Base, display requests change the switches in Properties immediately. They leave the play intact. Diagrams in chat use your export preferences.
+On Base, display requests change the switches in Properties immediately. They leave the play intact.
 
 ## Data and cost
 

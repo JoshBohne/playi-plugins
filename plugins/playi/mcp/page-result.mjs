@@ -63,6 +63,10 @@ function readDiagramBlock(value, target) {
   return { type: 'image', mimeType: 'image/png', data: value.data };
 }
 
+export function isPreviewTool(name) {
+  return name === 'webmcp_playi_preview_play' || name === 'webmcp_playi_preview_canvas';
+}
+
 export function readPageResult(result, name, target, isAllowedFrame) {
   const value = readPageOutput(result, name, isAllowedFrame);
   if (!value || !validErrorFlag(value.isError)) return null;
@@ -73,7 +77,7 @@ export function readPageResult(result, name, target, isAllowedFrame) {
     return { isError: true, content: [{ type: 'text', text: JSON.stringify(refusal) }] };
   }
   if (result.isError) return null;
-  if (name === 'webmcp_playi_preview_play') {
+  if (isPreviewTool(name)) {
     const image = readDiagramBlock(value, target);
     return image && { content: [image] };
   }

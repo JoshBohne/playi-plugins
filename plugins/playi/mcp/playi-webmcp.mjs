@@ -27,12 +27,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readPageResult } from './page-result.mjs';
+import { isPreviewTool, readPageResult } from './page-result.mjs';
 
 export const PLAYWRIGHT_MCP_PACKAGE = '@playwright/mcp@0.0.87';
 
 const ALLOWED_BROWSER_TOOLS = new Set(['browser_navigate']);
-const PREVIEW_TOOL = 'webmcp_playi_preview_play';
 const ALLOWED_PROTOCOL_METHODS = new Set([
   'initialize',
   'notifications/initialized',
@@ -238,13 +237,15 @@ export function startProxy({
     allowedHosts,
     playiTools,
     playiToolNames: new Set(playiTools.map((tool) => tool.name)),
+    interruptible: new Set(playiTools
+      .filter(({ annotations }) => annotations?.readOnlyHint && !annotations.consequentialHint)
+      .map(({ name }) => name)),
     livePageTools: new Set(),
     pendingToolLists: new Set(),
     schemaDrift: new Set(),
-    pendingCalls: new Map(),
     internalRequests: new Map(),
     queuedCalls: [],
-    activeCall: false,
+    activeCall: null,
   };
   const child = spawn(command, args, {
     stdio: ['pipe', 'pipe', 'inherit'],
@@ -255,9 +256,14 @@ export function startProxy({
     process.stderr.write(`playi-webmcp: browser server input closed: ${error.message}\n`);
   });
   const send = (stream, message) => stream.write(`${JSON.stringify(message)}\n`);
+  // A host request spans several child requests. Private IDs let us abandon
+  // any phase without waiting for a reply or forwarding a late browser report.
+  const internalPrefix = `playi-webmcp-${randomUUID()}-`;
+  let sequence = 0;
   const requestInternal = (kind, params, context) => {
-    const id = `playi-webmcp-${randomUUID()}`;
-    state.internalRequests.set(JSON.stringify(id), { kind, context });
+    const id = internalPrefix + ++sequence;
+    if (context) state.activeCall.childId = id;
+    state.internalRequests.set(id, { kind, context });
     send(child.stdin, { jsonrpc: '2.0', id, method: kind === 'list' ? 'tools/list' : 'tools/call', params });
   };
   const requestLiveTools = () => {
@@ -269,17 +275,14 @@ export function startProxy({
       arguments: { function: '() => window.location.href' },
     }, { phase, ...context });
   };
-  const forwardCall = (message) => {
-    const { name, arguments: args } = message.params;
-    state.pendingCalls.set(JSON.stringify(message.id), { name, target: name === PREVIEW_TOOL ? args : undefined });
-    send(child.stdin, message);
-  };
+  const forwardCall = (call) => requestInternal('tool', call.params, { call });
   const finishCall = () => {
-    const next = state.queuedCalls.shift();
-    state.activeCall = Boolean(next);
-    if (next) globalThis.queueMicrotask(() => startCall(next));
+    state.activeCall = null;
+    if (state.queuedCalls.length) globalThis.queueMicrotask(startNextCall);
   };
-  const startCall = (message) => {
+  const startNextCall = () => {
+    if (state.activeCall || !state.queuedCalls.length) return;
+    const message = state.queuedCalls.shift();
     const name = message.params.name;
     if (state.schemaDrift.has(name)) {
       send(output, errorResponse(message.id, INVALID_PARAMS_ERROR,
@@ -287,15 +290,37 @@ export function startProxy({
       finishCall();
       return;
     }
-    state.activeCall = true;
+    state.activeCall = { id: message.id };
     if (message.params.name === 'browser_navigate') forwardCall(message);
     else checkOrigin('before', { call: message });
   };
   const dispatchClient = (message) => {
+    if (message?.method === 'notifications/cancelled' && message.id === undefined) {
+      const requestId = message.params?.requestId;
+      if (state.activeCall && state.activeCall.id === requestId) {
+        const { childId } = state.activeCall;
+        const pending = state.internalRequests.get(childId);
+        // A dispatched save or navigation can finish even after cancellation.
+        // Drain it privately before letting another call observe the page.
+        if (pending?.kind === 'tool' && !state.interruptible.has(pending.context.call.params.name)) {
+          pending.discard = true;
+          return { drop: true };
+        }
+        state.internalRequests.delete(childId);
+        send(child.stdin, { ...message, params: { ...message.params, requestId: childId } });
+        finishCall();
+        return { drop: true };
+      }
+      const queued = state.queuedCalls.findIndex((call) => call.id === requestId);
+      if (queued >= 0) {
+        state.queuedCalls.splice(queued, 1);
+        return { drop: true };
+      }
+    }
     const decision = screenClientMessage(message, state);
     if (!decision.forward || message.method !== 'tools/call') return decision;
-    if (state.activeCall) state.queuedCalls.push(message);
-    else startCall(message);
+    state.queuedCalls.push(message);
+    startNextCall();
     return { drop: true };
   };
 
@@ -305,7 +330,7 @@ export function startProxy({
       const result = !reply.error && readPageResult(reply.result, name, target, isAllowedFrame);
       send(output, result
         ? { jsonrpc: '2.0', id: reply.id, result }
-        : errorResponse(reply.id, -32603, name === PREVIEW_TOOL
+        : errorResponse(reply.id, -32603, isPreviewTool(name)
           ? 'Read fresh Playi context and confirm the requested diagram is available.'
           : 'Could not verify the Playi result. Check the play in Playi before repeating a call.'));
 
@@ -321,6 +346,18 @@ export function startProxy({
   };
 
   const handleInternalResponse = (message, internal) => {
+    if (internal.discard) {
+      finishCall();
+      return null;
+    }
+    if (internal.kind === 'tool') {
+      const { call } = internal.context;
+      const { name, arguments: args } = call.params;
+      checkOrigin('after', {
+        reply: { ...message, id: call.id }, name, target: isPreviewTool(name) ? args : undefined,
+      });
+      return null;
+    }
     if (internal.kind === 'refresh') {
       // Keep the page snapshot private. Only consume the refreshed tool schemas.
       requestInternal('list', {}, internal.context);
@@ -367,19 +404,13 @@ export function startProxy({
   const handleChildMessage = (message) => {
     if (message?.method === 'notifications/tools/list_changed') requestLiveTools();
     if (message?.id === undefined) return message;
-    const key = JSON.stringify(message.id);
-    const internal = state.internalRequests.get(key);
-    if (internal) {
-      state.internalRequests.delete(key);
+    if (Object.prototype.toString.call(message.id) === '[object String]' && message.id.startsWith(internalPrefix)) {
+      const internal = state.internalRequests.get(message.id);
+      if (!internal) return null;
+      state.internalRequests.delete(message.id);
       return handleInternalResponse(message, internal);
     }
-    if (state.pendingToolLists.delete(key)) return answerToolList(message, state);
-    const call = state.pendingCalls.get(key);
-    if (call) {
-      state.pendingCalls.delete(key);
-      checkOrigin('after', { reply: message, ...call });
-      return null;
-    }
+    if (state.pendingToolLists.delete(JSON.stringify(message.id))) return answerToolList(message, state);
     return message;
   };
 
