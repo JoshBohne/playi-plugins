@@ -2,7 +2,7 @@
   {
     "name": "webmcp_playi_get_context",
     "title": "Get Playi context",
-    "description": "Read the active play, selection, revision and review state. Defaults to summary. Request full for player geometry, coaching notes and assignments. Only five plays and folders are previewed. Use playi_search_playbook for more. A preset or history view is read-only. Return to the base play to edit.",
+    "description": "Read the active play, selection, revision and review state. Defaults to summary. Request full for player geometry, coaching notes and assignments. Only five plays and folders are previewed. Use playi_search_playbook for more. History is read only. An activePreset permits reviewed edits to that preset only.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -66,7 +66,7 @@
   {
     "name": "webmcp_playi_preview_play",
     "title": "Show a play diagram",
-    "description": "Return the active diagram or the complete pending proposal as an image. Use the ID and revision from context. Nothing is saved or accepted. No model call.",
+    "description": "Show the active drawing or the coach’s selected proposal as an image. Use the play ID, revision and, for a preset, activePreset.id as expectedPresetId. No save or model call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -79,6 +79,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "expectedPresetId": {
+          "type": "string",
+          "minLength": 1
         },
         "view": {
           "default": "active",
@@ -145,14 +149,24 @@
   {
     "name": "webmcp_playi_get_edit_tools",
     "title": "Get football edit tools",
-    "description": "List football edit names for playi_apply_edits. Pass names to get only the schemas needed for your changes.",
+    "description": "List football edits. Use scope preset to see only player and defensive adjustments a preset can store. Pass names for their schemas.",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
+        "scope": {
+          "description": "Limit results to preset-compatible operations.",
+          "type": "string",
+          "enum": [
+            "preset"
+          ]
+        },
         "names": {
+          "description": "Optional atomic tool names to return. Omit to return all names in this scope.",
           "type": "array",
           "items": {
             "type": "string",
+            "minLength": 1,
             "enum": [
               "move_player",
               "add_player",
@@ -193,12 +207,11 @@
               "set_pressure_package",
               "set_overlay"
             ]
-          },
-          "description": "Optional atomic tool names to return. Omit to return all operations."
+          }
         },
         "includeSchemas": {
-          "type": "boolean",
-          "description": "By default, return schemas only when names are supplied. Set true to include all requested schemas or false for names only."
+          "description": "By default, return schemas only when names are supplied. Set true to include all requested schemas or false for names only.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -211,7 +224,7 @@
   {
     "name": "webmcp_playi_apply_edits",
     "title": "Apply football edits",
-    "description": "Propose up to 20 football edits for coach review without a model call. Use direct only on a new, unsaved draft created here. Read the play ID and revision from current context. validate_play alone checks the field without editing it.",
+    "description": "Propose up to 20 edits with the play ID and revision from context. For the visible preset also pass activePreset.id as expectedPresetId. Use direct only on a new unsaved Base draft created here. validate_play alone checks the drawing. No model call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -224,6 +237,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "expectedPresetId": {
+          "type": "string",
+          "minLength": 1
         },
         "reviewMode": {
           "default": "propose",
@@ -452,7 +469,7 @@
   {
     "name": "webmcp_playi_save_active_play",
     "title": "Save the active play",
-    "description": "Save only after a coach requests it. Read the active play ID and editor revision again after acceptance. A pending suggestion cannot be saved.",
+    "description": "Only on an explicit save request. Read the play ID and revision after acceptance. For a visible preset also supply activePreset.id as expectedPresetId. Pending proposals and unrelated unsaved changes block a preset save.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -465,6 +482,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "expectedPresetId": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [

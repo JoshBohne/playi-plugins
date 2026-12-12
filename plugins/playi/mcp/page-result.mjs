@@ -57,7 +57,7 @@ function isDiagramPng(data) {
 function readDiagramBlock(value, target) {
   if (value?.mimeType !== 'image/png' || !target?.expectedPlayId ||
       value.playId !== target.expectedPlayId || !Number.isSafeInteger(target.expectedEditorRevision) ||
-      value.editorRevision !== target.expectedEditorRevision ||
+      value.editorRevision !== target.expectedEditorRevision || value.presetId !== target.expectedPresetId ||
       !['active', 'proposal'].includes(value.view) || value.view !== (target.view ?? 'active') ||
       !isDiagramPng(value.data)) return null;
   return { type: 'image', mimeType: 'image/png', data: value.data };

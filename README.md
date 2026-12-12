@@ -1,6 +1,6 @@
 # Playi for Claude Code and Codex
 
-Draw a football play in [Playi](https://www.playi.app), see the diagram in chat and review changes on the field in Chrome. Your agent can use a saved play or start from a formation, route combination or library play. PlayGent is optional.
+Draw a football play in [Playi](https://www.playi.app), see the diagram in chat and review changes on the field in Chrome. Your agent can use a saved play or start from a formation, route combination or library play. Select an existing preset to review a change just for that look. PlayGent is optional.
 
 > Draw Gun Trips Mesh. Show me the play, then change only X to a corner. Leave it unsaved.
 
