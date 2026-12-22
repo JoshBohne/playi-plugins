@@ -27,7 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isPreviewTool, readPageResult } from './page-result.mjs';
+import { currentPageUrl, isPreviewTool, readPageResult } from './page-result.mjs';
 
 export const PLAYWRIGHT_MCP_PACKAGE = '@playwright/mcp@0.0.87';
 
@@ -42,6 +42,8 @@ const DEFAULT_ALLOWED_HOSTS = ['playi.app', 'www.playi.app'];
 const PLAYI_START_URL = 'https://www.playi.app/playbook?surface=conversation';
 const BLOCKED_TOOL_ERROR = -32601;
 const INVALID_PARAMS_ERROR = -32602;
+// Only discovery of a missing read can wait. A dispatched tool is never retried.
+const DISCOVERY_DELAYS_MS = [200, 450, 950, 1800];
 const PAGE_TOOLS_MISSING_MESSAGE =
   `Playi's tools are not on the page yet. Call browser_navigate with ${PLAYI_START_URL}. ` +
   'If the page asks the coach to sign in, ask them to sign in in the Chrome window, then try again.';
@@ -180,19 +182,6 @@ function missingPageTool(id) {
   return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: PAGE_TOOLS_MISSING_MESSAGE }], isError: true } };
 }
 
-function currentPageUrl(message) {
-  if (message.error || message.result?.isError) return null;
-  const content = message.result?.content;
-  if (!Array.isArray(content) || content.length !== 1 || content[0]?.type !== 'text') return null;
-  const match = content[0].text.match(/(?:^|\n)### Result\n([^\n]+)(?:\n|$)/);
-  if (!match?.[1].startsWith('"') || !match[1].endsWith('"')) return null;
-  try {
-    return JSON.parse(match[1]);
-  } catch {
-    return null;
-  }
-}
-
 /** Split a stream into newline-delimited lines, holding partial chunks until complete. */
 function onLines(stream, handleLine) {
   let buffered = '';
@@ -276,23 +265,31 @@ export function startProxy({
     }, { phase, ...context });
   };
   const forwardCall = (call) => requestInternal('tool', call.params, { call });
+  const stopDiscovery = () => clearTimeout(state.activeCall?.discoveryTimer);
   const finishCall = () => {
+    stopDiscovery();
     state.activeCall = null;
     if (state.queuedCalls.length) globalThis.queueMicrotask(startNextCall);
   };
-  const startNextCall = () => {
-    if (state.activeCall || !state.queuedCalls.length) return;
-    const message = state.queuedCalls.shift();
-    const name = message.params.name;
+  // Check the manifest when a call leaves the queue and each time discovery
+  // returns. Nothing reaches a page tool until its origin and schema agree.
+  const dispatchCall = (context) => {
+    const { call, phase } = context;
+    const { name } = call.params;
     if (state.schemaDrift.has(name)) {
-      send(output, errorResponse(message.id, INVALID_PARAMS_ERROR,
+      send(output, errorResponse(call.id, INVALID_PARAMS_ERROR,
         `${name} does not match the Playi plugin manifest. Update the plugin before calling it.`));
       finishCall();
-      return;
-    }
-    state.activeCall = { id: message.id };
-    if (message.params.name === 'browser_navigate') forwardCall(message);
-    else checkOrigin('before', { call: message });
+    } else if (name === 'browser_navigate') forwardCall(call);
+    else if (!phase) checkOrigin('before', context);
+    else if (state.livePageTools.has(name)) forwardCall(call);
+    else discoverMissingTool(context);
+  };
+  const startNextCall = () => {
+    if (state.activeCall || !state.queuedCalls.length) return;
+    const call = state.queuedCalls.shift();
+    state.activeCall = { id: call.id };
+    dispatchCall({ call });
   };
   const dispatchClient = (message) => {
     if (message?.method === 'notifications/cancelled' && message.id === undefined) {
@@ -306,8 +303,10 @@ export function startProxy({
           pending.discard = true;
           return { drop: true };
         }
-        state.internalRequests.delete(childId);
-        send(child.stdin, { ...message, params: { ...message.params, requestId: childId } });
+        if (pending) {
+          state.internalRequests.delete(childId);
+          send(child.stdin, { ...message, params: { ...message.params, requestId: childId } });
+        }
         finishCall();
         return { drop: true };
       }
@@ -345,60 +344,51 @@ export function startProxy({
     finishCall();
   };
 
-  const handleInternalResponse = (message, internal) => {
-    if (internal.discard) {
-      finishCall();
-      return null;
+  const discoverMissingTool = ({ call, snapshots = 0, waited = false }) => {
+    // Playwright discovers tools on snapshots. Login or hydration can finish
+    // after the first one. Recheck the origin after each wait, before sampling.
+    if (snapshots === 0 || waited) {
+      requestInternal('refresh', { name: 'browser_snapshot', arguments: { depth: 1 } },
+        { call, snapshots: snapshots + 1 });
+      return;
     }
-    if (internal.kind === 'tool') {
-      const { call } = internal.context;
+    const delay = DISCOVERY_DELAYS_MS[snapshots - 1];
+    if (delay && state.interruptible.has(call.params.name)) {
+      state.activeCall.discoveryTimer = setTimeout(() => {
+        checkOrigin('before', { call, snapshots, waited: true });
+      }, delay);
+      return;
+    }
+    send(output, missingPageTool(call.id));
+    finishCall();
+  };
+
+  const handleInternalResponse = (message, { kind, context, discard }) => {
+    if (discard) return finishCall();
+    if (kind === 'tool') {
+      const { call } = context;
       const { name, arguments: args } = call.params;
-      checkOrigin('after', {
+      return checkOrigin('after', {
         reply: { ...message, id: call.id }, name, target: isPreviewTool(name) ? args : undefined,
       });
-      return null;
     }
-    if (internal.kind === 'refresh') {
-      // Keep the page snapshot private. Only consume the refreshed tool schemas.
-      requestInternal('list', {}, internal.context);
-      return null;
-    }
-    if (internal.kind === 'list') {
+    // Keep snapshots private. Only consume the refreshed tool schemas.
+    if (kind === 'refresh') return requestInternal('list', {}, context);
+    if (kind === 'list') {
       recordLivePageTools(Array.isArray(message.result?.tools) ? message.result.tools : [], state);
-      if (internal.context?.call) checkOrigin('before', internal.context);
-      return null;
+      if (context?.call) checkOrigin('before', context);
+      return;
     }
-    const url = currentPageUrl(message);
-    if (!url || !isAllowedNavigation(url, state.allowedHosts)) {
+    if (!isAllowedFrame(currentPageUrl(message))) {
       state.livePageTools.clear();
-      const id = internal.context.phase === 'before'
-        ? internal.context.call.id : internal.context.reply.id;
-      const message = internal.context.phase === 'before'
-        ? PAGE_TOOLS_MISSING_MESSAGE
+      const before = context.phase === 'before';
+      const { id } = before ? context.call : context.reply;
+      const reason = before ? PAGE_TOOLS_MISSING_MESSAGE
         : 'Playi could not verify the result. Do not repeat the call. Check the play in Playi first.';
-      send(output, errorResponse(id, INVALID_PARAMS_ERROR, message));
+      send(output, errorResponse(id, INVALID_PARAMS_ERROR, reason));
       finishCall();
-    } else if (internal.context.phase === 'before') {
-      const call = internal.context.call;
-      if (state.schemaDrift.has(call.params.name)) {
-        send(output, errorResponse(call.id, INVALID_PARAMS_ERROR,
-          'The Playi tool schema changed. Update the plugin before calling it.'));
-        finishCall();
-      } else if (state.livePageTools.has(call.params.name)) {
-        forwardCall(call);
-      } else if (!internal.context.refreshed) {
-        // Playwright discovers WebMCP tools on snapshots. Login and hydration
-        // can finish after the navigation snapshot. Refresh once before dispatch.
-        requestInternal('refresh', { name: 'browser_snapshot', arguments: { depth: 1 } },
-          { call, refreshed: true });
-      } else {
-        send(output, missingPageTool(call.id));
-        finishCall();
-      }
-    } else {
-      answerVerifiedCall(internal.context);
-    }
-    return null;
+    } else if (context.phase === 'before') dispatchCall(context);
+    else answerVerifiedCall(context);
   };
 
   const handleChildMessage = (message) => {
@@ -408,7 +398,8 @@ export function startProxy({
       const internal = state.internalRequests.get(message.id);
       if (!internal) return null;
       state.internalRequests.delete(message.id);
-      return handleInternalResponse(message, internal);
+      handleInternalResponse(message, internal);
+      return null;
     }
     if (state.pendingToolLists.delete(JSON.stringify(message.id))) return answerToolList(message, state);
     return message;
@@ -432,7 +423,11 @@ export function startProxy({
     if (forwarded.length > 0) send(child.stdin, forwarded[0]);
     if (replies.length > 0) send(output, replies[0]);
   });
-  input.on('end', () => child.stdin.end());
+  input.on('end', () => {
+    stopDiscovery();
+    child.stdin.end();
+  });
+  child.once('exit', stopDiscovery);
 
   // Anything on the child's stdout that is not JSON (npx notices) is dropped.
   onLines(child.stdout, (line) => {

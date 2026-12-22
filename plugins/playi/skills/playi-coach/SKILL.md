@@ -11,7 +11,8 @@ Do the analysis and drawing with your own model. PlayGent spends the coach’s P
 
 1. Read `webmcp_playi_get_context` with `detail: "summary"`. If disconnected, use `browser_navigate` to open `https://www.playi.app/playbook?surface=conversation` in the plugin’s Chrome window. Keep that session. The coach signs in there. Use `webmcp_playi_run_diagnostics` for connection problems.
 2. The summary samples the playbook. Use `webmcp_playi_search_playbook` for matches and follow `nextOffset` as needed. Wait for a ready playbook. Disambiguate similar names before opening with `webmcp_playi_open_play`.
-3. When the coach asks about their system or game plan, search `source: "second_brain"` with a specific term. Cite the title, slug and date. Distinguish the coach’s words from your inferences. If a current instruction conflicts with past notes, follow the current instruction. Keep private excerpts out of unrelated answers.
+3. When the coach asks about their system or game plan, search `source: "second_brain"` by title, slug or text. Cite the title, slug and date. Label inferences and follow the coach’s current instructions. Keep private excerpts out of unrelated answers.
+4. A note’s `sourcePlays` lists saved plays you can open or copy by ID. Wait for `playbookStatus: "ready"` and repeat the search if it was loading. If several plays fit, ask which one. Never infer a play ID or permission to edit from the note.
 
 ## Draw and review
 

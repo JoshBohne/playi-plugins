@@ -12,6 +12,19 @@ function validErrorFlag(flag) {
   return flag === undefined || flag === true || flag === false;
 }
 
+export function currentPageUrl({ error, result }) {
+  if (error || !validErrorFlag(result?.isError) || result?.isError) return null;
+  const text = singleText(result?.content);
+  const match = text?.match(/^### Result\n("[^\n]*")(?:\n|$)/);
+  if (!match || text.includes('\n### Result\n')) return null;
+  try {
+    return JSON.parse(match[1]);
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
 function readPageOutput(result, name, isAllowedFrame) {
   const text = singleText(result?.content);
   if (!text || text.length > 2_000_000) return null;
