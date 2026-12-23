@@ -45,13 +45,13 @@ On Base, display requests change the switches in Properties immediately. They le
 
 ## Break down one snap
 
-1. In the Chrome window the plugin opened, go to **Dashboard → Choose files to import**. Pick one playable MP4 or WebM. You can also open a video attached to a play.
+1. In the Chrome window the plugin opened, choose **New Chat → Break down film**. You can also drop one MP4 or WebM onto the composer, use **Dashboard → Choose files to import**, or open a video attached to a play. Choose the clip yourself. Your agent cannot operate the picker.
 2. Mark the snap and the end of the action, from half a second to 12 seconds later. Choose the direction the offense moves on screen. Inspect the six frames. Use **Adjust times** if the snap or break is missing.
-3. In **Review with**, choose **Claude Code or Codex**. Add an optional focus such as “Track the slot in white.” Select **Create one-time request**. Copy the request into the chat that opened Playi. Leave the window open.
+3. In **Review with**, choose **Claude Code or Codex**. Check **Coaching focus**. A question typed in New Chat appears here for editing. Select **Create one-time request** and paste the request into the chat that opened Playi. Leave the window open.
 4. The request expires in five minutes. Your agent can read one JPEG containing the six frames, their timing, direction and your focus. It has 15 minutes after that read to return one draft. **Cancel request** prevents a pending read or draft. Your provider retains control of any frames it already received.
-5. Compare the players and paths with individual frames. Treat positions, distances and assignments as estimates. **Add to playbook** saves a new play. **Add & edit** saves it and opens the canvas. Closing the review discards the draft in Playi.
+5. Compare the drawing with individual frames. Use **Draft direction** for the upright view and zoom to check the line. Treat positions, distances and assignments as estimates. **Add to playbook** saves a new play. **Add & edit** saves it and opens the canvas. Closing the review discards the draft in Playi.
 
-Your provider handles this request on your plan. The plugin receives no source file, audio, filename or storage link from the video picker. Share only footage you are allowed to send. If the option is missing, update the plugin and reopen Playi from your chat. **Save frames** downloads a local copy without sending it.
+Your provider handles this request on your plan. The plugin receives no source file, audio, filename or storage link from the video picker. Share only footage you are allowed to send. If the picker or film tools are missing, save any open work, update the plugin and reopen Playi from your chat. Create a new request after reloading. **Save frames** downloads a local copy without sending it.
 
 ## Data and cost
 

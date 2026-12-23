@@ -177,9 +177,21 @@ function answerToolList(message, state) {
   };
 }
 
-/** A Playi call that failed because the page had not registered the tool gets sign-in guidance. */
-function missingPageTool(id) {
-  return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: PAGE_TOOLS_MISSING_MESSAGE }], isError: true } };
+function isFilmTool(name) {
+  return name === 'webmcp_playi_preview_film' || name === 'webmcp_playi_draft_from_film';
+}
+
+function missingToolMessage(name) {
+  return isFilmTool(name)
+    ? 'Film tools are unavailable in this tab. Keep any unsaved work open. ' +
+      'Check for an update to Playi and the plugin. After saving your work, reopen Playi ' +
+      'from the plugin and have the coach create a new request.'
+    : PAGE_TOOLS_MISSING_MESSAGE;
+}
+
+function missingPageTool({ id, params }) {
+  const text = missingToolMessage(params.name);
+  return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: true } };
 }
 
 /** Split a stream into newline-delimited lines, holding partial chunks until complete. */
@@ -327,7 +339,7 @@ export function startProxy({
   const answerVerifiedCall = ({ reply, name, target }) => {
     if (name !== 'browser_navigate') {
       const result = !reply.error && readPageResult(reply.result, name, target, isAllowedFrame);
-      if (!result && (name === 'webmcp_playi_preview_film' || name === 'webmcp_playi_draft_from_film')) {
+      if (!result && isFilmTool(name)) {
         send(output, errorResponse(reply.id, -32603,
           'The film result could not be verified. Check the review in Playi before requesting new frames.'));
         return finishCall();
@@ -364,7 +376,7 @@ export function startProxy({
       }, delay);
       return;
     }
-    send(output, missingPageTool(call.id));
+    send(output, missingPageTool(call));
     finishCall();
   };
 
@@ -388,7 +400,7 @@ export function startProxy({
       state.livePageTools.clear();
       const before = context.phase === 'before';
       const { id } = before ? context.call : context.reply;
-      const reason = before ? PAGE_TOOLS_MISSING_MESSAGE
+      const reason = before ? missingToolMessage(context.call.params.name)
         : 'Playi could not verify the result. Do not repeat the call. Check the play in Playi first.';
       send(output, errorResponse(id, INVALID_PARAMS_ERROR, reason));
       finishCall();
