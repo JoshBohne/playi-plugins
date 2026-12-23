@@ -4,6 +4,8 @@ Draw a football play in [Playi](https://www.playi.app), see the diagram in chat 
 
 > Draw Gun Trips Mesh. Show me the play, then change only X to a corner. Leave it unsaved.
 
+You can also [break down one snap from film](plugins/playi/README.md#break-down-one-snap). Choose six frames, ask your agent to trace the play, then compare the draft with the clip before you save.
+
 Use Chrome 149 or later, Node.js 20 or later with `npx`, and a Playi account.
 
 ## Install

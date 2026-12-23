@@ -327,6 +327,11 @@ export function startProxy({
   const answerVerifiedCall = ({ reply, name, target }) => {
     if (name !== 'browser_navigate') {
       const result = !reply.error && readPageResult(reply.result, name, target, isAllowedFrame);
+      if (!result && (name === 'webmcp_playi_preview_film' || name === 'webmcp_playi_draft_from_film')) {
+        send(output, errorResponse(reply.id, -32603,
+          'The film result could not be verified. Check the review in Playi before requesting new frames.'));
+        return finishCall();
+      }
       send(output, result
         ? { jsonrpc: '2.0', id: reply.id, result }
         : errorResponse(reply.id, -32603, isPreviewTool(name)
@@ -369,7 +374,7 @@ export function startProxy({
       const { call } = context;
       const { name, arguments: args } = call.params;
       return checkOrigin('after', {
-        reply: { ...message, id: call.id }, name, target: isPreviewTool(name) ? args : undefined,
+        reply: { ...message, id: call.id }, name, target: args,
       });
     }
     // Keep snapshots private. Only consume the refreshed tool schemas.

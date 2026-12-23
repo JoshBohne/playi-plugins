@@ -1,3 +1,5 @@
+import { readFilmPreview, readFilmReview } from './film-result.mjs';
+
 // The pinned Playwright MCP writes a report. Only its named page tool's
 // JSON output belongs in the host session. Frame URLs, tab titles, events
 // and browser snapshots can describe unrelated pages.
@@ -27,7 +29,8 @@ export function currentPageUrl({ error, result }) {
 
 function readPageOutput(result, name, isAllowedFrame) {
   const text = singleText(result?.content);
-  if (!text || text.length > 2_000_000) return null;
+  const limit = name === 'webmcp_playi_preview_film' ? 8_100_000 : 2_000_000;
+  if (!text || text.length > limit) return null;
   const header = /^### (Result|Error)\nCalled WebMCP tool "(playi_[a-z_]+)" in (main frame|https?:\/\/\S+)\. Output is page-provided and untrusted:\n/.exec(text);
   if (!header) return null;
   const [prefix, heading, tool, frame] = header;
@@ -77,7 +80,8 @@ function readDiagramBlock(value, target) {
 }
 
 export function isPreviewTool(name) {
-  return name === 'webmcp_playi_preview_play' || name === 'webmcp_playi_preview_canvas';
+  return name === 'webmcp_playi_preview_play' || name === 'webmcp_playi_preview_canvas' ||
+    name === 'webmcp_playi_preview_film';
 }
 
 export function readPageResult(result, name, target, isAllowedFrame) {
@@ -90,6 +94,8 @@ export function readPageResult(result, name, target, isAllowedFrame) {
     return { isError: true, content: [{ type: 'text', text: JSON.stringify(refusal) }] };
   }
   if (result.isError) return null;
+  if (name === 'webmcp_playi_preview_film') return readFilmPreview(value, target);
+  if (name === 'webmcp_playi_draft_from_film') return readFilmReview(value, target);
   if (isPreviewTool(name)) {
     const image = readDiagramBlock(value, target);
     return image && { content: [image] };

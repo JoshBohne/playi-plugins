@@ -1,7 +1,7 @@
 {
   "name": "playi",
-  "version": "0.5.1",
-  "description": "Draw football plays, redesign a saved play and review the diagram with your agent. Use your Playi playbook and coaching notes. PlayGent is optional.",
+  "version": "0.6.0",
+  "description": "Draw football plays, review one snap from film and redesign a saved play with your agent. Use your playbook and coaching notes. PlayGent is optional.",
   "author": {
     "name": "Playi",
     "url": "https://playi.app"
@@ -15,7 +15,7 @@
   "interface": {
     "displayName": "Playi",
     "shortDescription": "Draw and review football plays with your agent",
-    "longDescription": "Draw football plays, redesign a saved play and review the diagram with your agent. Use your Playi playbook and coaching notes. PlayGent is optional. The plugin uses your signed-in Chrome session.",
+    "longDescription": "Draw football plays, review one snap from film and redesign a saved play with your agent. Use your playbook and coaching notes. PlayGent is optional. The plugin uses your signed-in Chrome session.",
     "developerName": "Playi",
     "category": "Productivity",
     "capabilities": [],
